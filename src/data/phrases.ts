@@ -1,0 +1,68 @@
+import type { PhraseCard } from "@/types/transit";
+
+export const PHRASE_CARDS: PhraseCard[] = [
+  {
+    id: "go-to",
+    category: "boarding",
+    english: "Does this bus go to [Stop]?",
+    bengali: "এই বাসটা কি [Stop]-এ যাবে?",
+    pronunciation: "Ei bas-ta ki [Stop]-e jaabe?",
+    tip: "Ask the helper standing at the front door before stepping on—they answer quickly even when moving.",
+  },
+  {
+    id: "tell-stop",
+    category: "stop",
+    english: "Please tell me when [Stop] arrives.",
+    bengali: "দয়া করে [Stop] এলে আমাকে একটু বলে দেবেন।",
+    pronunciation: "Doya kore [Stop] ele amake ektu bole deben.",
+    tip: "Show this screen to the conductor right after buying your ticket—conductors in Kolkata are generally helpful with visitors.",
+  },
+  {
+    id: "how-much",
+    category: "ticket",
+    english: "How much is the fare to [Stop]?",
+    bengali: "[Stop] পর্যন্ত ভাড়া কত?",
+    pronunciation: "[Stop] porjonto bhara koto?",
+    tip: "Keep ₹10 and ₹20 notes handy. Large ₹500 notes are hard for private bus conductors to break.",
+  },
+  {
+    id: "one-ticket",
+    category: "ticket",
+    english: "One ticket please.",
+    bengali: "একটা টিকিট দেবেন।",
+    pronunciation: "Ekta ticket deben.",
+    tip: "Always keep the paper ticket until you get off—ticket checkers occasionally board WBTC buses.",
+  },
+  {
+    id: "is-ac",
+    category: "boarding",
+    english: "Is this an AC bus?",
+    bengali: "এটা কি এসি বাস?",
+    pronunciation: "Eta ki AC bas?",
+    tip: "AC fares start around ₹25; non-AC private/WBTC buses start around ₹10.",
+  },
+  {
+    id: "getting-down",
+    category: "stop",
+    english: "Excuse me, getting down here!",
+    bengali: "একটু সাইড দেবেন, নামবো!",
+    pronunciation: "Ektu side deben, naambo!",
+    tip: "Move toward the door one stop early—bus stops in Kolkata can be brief during busy hours.",
+  },
+  {
+    id: "last-bus",
+    category: "help",
+    english: "Until what time do buses run here?",
+    bengali: "এখান থেকে বাস কতক্ষণ পর্যন্ত চলে?",
+    pronunciation: "Ekhan theke bas kotokkhon porjonto chole?",
+    tip: "After 9:00 PM many private routes thin out; Metro or Yatri Sathi cabs are safer late at night.",
+  },
+  {
+    id: "metro-near",
+    category: "help",
+    english: "Where is the nearest Metro station?",
+    bengali: "কাছের মেট্রো স্টেশনটা কোথায়?",
+    pronunciation: "Kacher Metro station-ta kothay?",
+    tip: "Combining bus + Metro is often much faster than taking two buses across Central Kolkata.",
+  },
+];

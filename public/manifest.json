@@ -1,0 +1,16 @@
+{
+  "name": "RouteBongo — Kolkata, One Route at a Time.",
+  "short_name": "RouteBongo",
+  "description": "Kolkata, One Route at a Time. Non-local-friendly Kolkata bus routes, real stop map, Bengali conductor cards, and Metro walking distances.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f4",
+  "theme_color": "#111827",
+  "icons": [
+    {
+      "src": "/routebongo-logo.png",
+      "sizes": "592x452",
+      "type": "image/png"
+    }
+  ]
+}
