@@ -2,7 +2,12 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { MapPin, TrainFront, X } from "lucide-react";
-import { searchUnifiedStops } from "@/lib/unifiedData";
+import {
+  POPULAR_LANDMARKS,
+  findNearestBusStopsForQuery,
+  searchUnifiedStops,
+} from "@/lib/unifiedData";
+import { includesCaseInsensitive } from "@/lib/search";
 import type { UnifiedDataset, UnifiedStop } from "@/types/dataset";
 
 interface StopAutocompleteProps {
@@ -48,9 +53,43 @@ export function StopAutocomplete({
     if (!dataset) return [];
     const searchStr =
       selectedStop && draftQuery === selectedStop.name ? "" : draftQuery;
-    return searchUnifiedStops(dataset, searchStr, 12)
-      .filter((s) => s.name !== excludeStopName)
-      .slice(0, 8);
+    const stopMatches = searchUnifiedStops(dataset, searchStr, 10).filter(
+      (s) => s.name !== excludeStopName
+    );
+
+    if (!searchStr.trim()) {
+      return stopMatches.slice(0, 8);
+    }
+
+    // Also include famous Kolkata landmarks without a direct bus stop (e.g. Eden Gardens, Victoria Memorial)
+    const q = searchStr.trim();
+    const existing = new Set(stopMatches.map((s) => s.name.toLowerCase()));
+    const landmarkMatches: UnifiedStop[] = [];
+    for (const lm of POPULAR_LANDMARKS) {
+      if (existing.has(lm.name.toLowerCase()) || lm.name === excludeStopName) {
+        continue;
+      }
+      const hit =
+        includesCaseInsensitive(lm.name, q) ||
+        lm.bn.includes(q) ||
+        lm.aliases.some((a) => includesCaseInsensitive(a, q));
+      if (!hit) continue;
+
+      const near = findNearestBusStopsForQuery(dataset, lm.name, 1)?.nearest[0];
+      landmarkMatches.push({
+        name: lm.name,
+        bn: lm.bn,
+        aliases: near
+          ? [`Nearest bus stop: ${near.stop.name} (${near.distanceLabel})`]
+          : [],
+        routes: 0,
+        lat: lm.lat,
+        lng: lm.lng,
+        nearestMetro: near?.stop.nearestMetro ?? null,
+      });
+    }
+
+    return [...stopMatches, ...landmarkMatches].slice(0, 8);
   }, [dataset, draftQuery, selectedStop, excludeStopName]);
 
   const handleChoose = (stop: UnifiedStop) => {
@@ -171,10 +210,13 @@ export function StopAutocomplete({
                         )}
                       </div>
                       <p className="truncate text-[11px] text-zinc-500">
-                        {stop.routes} route{stop.routes === 1 ? "" : "s"}
-                        {stop.aliases.length > 0
-                          ? ` • Also: ${stop.aliases.slice(0, 2).join(", ")}`
-                          : ""}
+                        {stop.routes === 0 && stop.aliases[0]
+                          ? stop.aliases[0]
+                          : `${stop.routes} route${stop.routes === 1 ? "" : "s"}${
+                              stop.aliases.length > 0
+                                ? ` • Also: ${stop.aliases.slice(0, 2).join(", ")}`
+                                : ""
+                            }`}
                       </p>
                     </div>
                     {stop.nearestMetro && (

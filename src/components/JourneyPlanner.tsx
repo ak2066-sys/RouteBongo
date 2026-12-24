@@ -17,9 +17,11 @@ import {
   TrainFront,
 } from "lucide-react";
 import {
+  POPULAR_LANDMARKS,
   buildStopLookup,
   filterRoutesByQuery,
   findMetroInterchangeJourneys,
+  findNearestBusStopsForQuery,
   findUnifiedJourneys,
   getOperatingWindow,
   haversineKm,
@@ -64,14 +66,54 @@ export function JourneyPlanner() {
     [dataset]
   );
 
-  const fromStop = useMemo(
-    () => (fromName ? stopLookup.get(fromName.toLowerCase()) ?? null : null),
-    [stopLookup, fromName]
-  );
-  const toStop = useMemo(
-    () => (toName ? stopLookup.get(toName.toLowerCase()) ?? null : null),
-    [stopLookup, toName]
-  );
+  const fromStop = useMemo(() => {
+    if (!fromName) return null;
+    const real = stopLookup.get(fromName.toLowerCase());
+    if (real) return real;
+    const lm = POPULAR_LANDMARKS.find(
+      (l) => l.name.toLowerCase() === fromName.toLowerCase()
+    );
+    return lm
+      ? {
+          name: lm.name,
+          bn: lm.bn,
+          aliases: [],
+          routes: 0,
+          lat: lm.lat,
+          lng: lm.lng,
+          nearestMetro: null,
+        }
+      : null;
+  }, [stopLookup, fromName]);
+  const toStop = useMemo(() => {
+    if (!toName) return null;
+    const real = stopLookup.get(toName.toLowerCase());
+    if (real) return real;
+    const lm = POPULAR_LANDMARKS.find(
+      (l) => l.name.toLowerCase() === toName.toLowerCase()
+    );
+    return lm
+      ? {
+          name: lm.name,
+          bn: lm.bn,
+          aliases: [],
+          routes: 0,
+          lat: lm.lat,
+          lng: lm.lng,
+          nearestMetro: null,
+        }
+      : null;
+  }, [stopLookup, toName]);
+
+  const fromNearest = useMemo(() => {
+    if (!dataset || !fromName || (fromStop && fromStop.routes > 0)) return null;
+    return findNearestBusStopsForQuery(dataset, fromName, 2);
+  }, [dataset, fromName, fromStop]);
+
+  const toNearest = useMemo(() => {
+    if (!dataset || !toName || (toStop && toStop.routes > 0)) return null;
+    return findNearestBusStopsForQuery(dataset, toName, 2);
+  }, [dataset, toName, toStop]);
 
   const journeys = useMemo(() => {
     if (!dataset || !fromName || !toName || fromName === toName) return [];
@@ -426,6 +468,52 @@ export function JourneyPlanner() {
             </div>
           )}
         </div>
+
+        {/* Nearest Bus Stop Notice when From/To is a landmark with no direct bus stop */}
+        {(fromNearest || toNearest) && (
+          <div className="space-y-2">
+            {[
+              { info: fromNearest, role: "from" as const },
+              { info: toNearest, role: "to" as const },
+            ]
+              .filter(
+                (x): x is { info: NonNullable<typeof x.info>; role: "from" | "to" } =>
+                  Boolean(x.info && x.info.nearest.length > 0)
+              )
+              .map(({ info, role }) => (
+                <div
+                  key={`${role}-${info.referenceName}`}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950"
+                >
+                  <div>
+                    <strong>No direct bus stop at {info.referenceName}.</strong>{" "}
+                    Nearest bus stop:{" "}
+                    <strong>{info.nearest[0].stop.name}</strong> (
+                    <span className="font-mono font-bold">
+                      {info.nearest[0].distanceLabel}
+                    </span>
+                    , ~{info.nearest[0].walkMinutes} min walk •{" "}
+                    {info.nearest[0].busCount} routes).
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {info.nearest.map((opt) => (
+                      <button
+                        key={opt.stop.name}
+                        type="button"
+                        onClick={() => {
+                          if (role === "from") setFromName(opt.stop.name);
+                          else setToName(opt.stop.name);
+                        }}
+                        className="rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-[#facc15] hover:bg-zinc-800"
+                      >
+                        Use {opt.stop.name} ({opt.distanceLabel})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+          </div>
+        )}
 
         {/* Metro Direct & Interchange Journey Card */}
         {metroPlans.length > 0 && (

@@ -480,6 +480,274 @@ export function haversineKm(
 }
 
 // =========================================================================
+// Nearest Bus Stop Fallback for Landmarks & Stops Without Direct Bus Routes
+// =========================================================================
+
+export interface LandmarkLocation {
+  name: string;
+  bn: string;
+  aliases: string[];
+  lat: number;
+  lng: number;
+}
+
+export const POPULAR_LANDMARKS: LandmarkLocation[] = [
+  {
+    name: "Eden Gardens",
+    bn: "ইডেন গার্ডেনস",
+    aliases: ["eden", "eden garden", "eden gardens stadium", "netaji indoor stadium", "akashvani bhawan", "high court"],
+    lat: 22.5646,
+    lng: 88.3433,
+  },
+  {
+    name: "Victoria Memorial",
+    bn: "ভিক্টোরিয়া মেমোরিয়াল",
+    aliases: ["victoria", "victoria hall", "queens way"],
+    lat: 22.5448,
+    lng: 88.3426,
+  },
+  {
+    name: "Indian Museum",
+    bn: "ভারতীয় জাদুঘর",
+    aliases: ["museum", "jadu ghar", "jadughar"],
+    lat: 22.5579,
+    lng: 88.3511,
+  },
+  {
+    name: "New Market",
+    bn: "নিউ মার্কেট",
+    aliases: ["hogg market", "ss hogg market", "lindsay street"],
+    lat: 22.5602,
+    lng: 88.3526,
+  },
+  {
+    name: "Howrah Bridge",
+    bn: "হাওড়া ব্রিজ",
+    aliases: ["rabindra setu"],
+    lat: 22.5851,
+    lng: 88.3468,
+  },
+  {
+    name: "Birla Planetarium",
+    bn: "বিড়লা তারামণ্ডল",
+    aliases: ["mp birla planetarium", "taramandal"],
+    lat: 22.5453,
+    lng: 88.3474,
+  },
+  {
+    name: "St. Paul's Cathedral",
+    bn: "সেন্ট পলস ক্যাথেড্রাল",
+    aliases: ["st pauls", "cathedral"],
+    lat: 22.5442,
+    lng: 88.3468,
+  },
+  {
+    name: "Nandan",
+    bn: "নন্দন",
+    aliases: ["nandan cinema", "rabindra okakura"],
+    lat: 22.5419,
+    lng: 88.3464,
+  },
+  {
+    name: "Kalighat Temple",
+    bn: "কালীঘাট মন্দির",
+    aliases: ["kalighat mandir", "kalighat kali temple"],
+    lat: 22.5202,
+    lng: 88.3422,
+  },
+  {
+    name: "Dakshineswar Temple",
+    bn: "দক্ষিণেশ্বর মন্দির",
+    aliases: ["dakshineswar kali temple", "dakshineswar mandir"],
+    lat: 22.6551,
+    lng: 88.3578,
+  },
+  {
+    name: "Writers' Building",
+    bn: "রাইটার্স বিল্ডিং",
+    aliases: ["writers", "mahakaran building"],
+    lat: 22.5731,
+    lng: 88.3484,
+  },
+  {
+    name: "Quest Mall",
+    bn: "কোয়েস্ট মল",
+    aliases: ["quest"],
+    lat: 22.5393,
+    lng: 88.3657,
+  },
+  {
+    name: "South City Mall",
+    bn: "সাউথ সিটি মল",
+    aliases: ["south city mall"],
+    lat: 22.5015,
+    lng: 88.3612,
+  },
+  {
+    name: "Acropolis Mall",
+    bn: "অ্যাক্রোপলিস মল",
+    aliases: ["acropolis"],
+    lat: 22.515,
+    lng: 88.3935,
+  },
+  {
+    name: "Mother's Wax Museum",
+    bn: "মাদার্স ওয়াক্স মিউজিয়াম",
+    aliases: ["wax museum"],
+    lat: 22.6134,
+    lng: 88.4671,
+  },
+  {
+    name: "Biswa Bangla Gate",
+    bn: "বিশ্ব বাংলা গেট",
+    aliases: ["kolkata gate", "hanging restaurant"],
+    lat: 22.5809,
+    lng: 88.4744,
+  },
+  {
+    name: "Prinsep Ghat",
+    bn: "প্রিন্সেপ ঘাট",
+    aliases: ["princep ghat"],
+    lat: 22.5568,
+    lng: 88.3318,
+  },
+  {
+    name: "Park Street Cemetery",
+    bn: "পার্ক স্ট্রিট কবরস্থান",
+    aliases: ["south park street cemetery"],
+    lat: 22.5484,
+    lng: 88.3602,
+  },
+  {
+    name: "Marble Palace",
+    bn: "মার্বেল প্যালেস",
+    aliases: ["marble palace mansion"],
+    lat: 22.5824,
+    lng: 88.3603,
+  },
+  {
+    name: "College Street Coffee House",
+    bn: "কফি হাউস",
+    aliases: ["coffee house", "indian coffee house", "presidency university"],
+    lat: 22.5764,
+    lng: 88.3627,
+  },
+];
+
+export interface NearestBusStopOption {
+  stop: UnifiedStop;
+  busCount: number;
+  distanceMeters: number;
+  distanceLabel: string;
+  walkMinutes: number;
+}
+
+export interface NearestBusStopResult {
+  referenceName: string;
+  referenceBn?: string;
+  isLandmark: boolean;
+  nearest: NearestBusStopOption[];
+}
+
+export function findNearestBusStopsForQuery(
+  dataset: UnifiedDataset,
+  query: string,
+  limit = 3
+): NearestBusStopResult | null {
+  const q = normalizeText(query);
+  if (!q || q.length < 2) return null;
+
+  // 1. Try matching a landmark first (e.g., "Eden Gardens", "Victoria Memorial")
+  let refLat: number | null = null;
+  let refLng: number | null = null;
+  let referenceName = "";
+  let referenceBn: string | undefined;
+  let isLandmark = false;
+
+  const landmark = POPULAR_LANDMARKS.find(
+    (lm) =>
+      includesCaseInsensitive(lm.name, q) ||
+      lm.bn.includes(query.trim()) ||
+      lm.aliases.some((a) => includesCaseInsensitive(a, q))
+  );
+  if (landmark) {
+    refLat = landmark.lat;
+    refLng = landmark.lng;
+    referenceName = landmark.name;
+    referenceBn = landmark.bn;
+    isLandmark = true;
+  } else {
+    // 2. Otherwise match a known stop in the dataset that has coordinates
+    const stopHit = dataset.stops.find(
+      (s) =>
+        typeof s.lat === "number" &&
+        typeof s.lng === "number" &&
+        (includesCaseInsensitive(s.name, q) ||
+          (s.bn && s.bn.includes(query.trim())) ||
+          s.aliases.some((a) => includesCaseInsensitive(a, q)))
+    );
+    if (stopHit && typeof stopHit.lat === "number" && typeof stopHit.lng === "number") {
+      refLat = stopHit.lat;
+      refLng = stopHit.lng;
+      referenceName = stopHit.name;
+      referenceBn = stopHit.bn || undefined;
+    }
+  }
+
+  if (refLat === null || refLng === null) return null;
+
+  // Count actual BUS (non-Metro) routes per stop
+  const busRouteCounts = new Map<string, number>();
+  for (const r of dataset.routes) {
+    if (r.op === "METRO") continue;
+    for (const sName of r.stops) {
+      const k = normalizeText(sName);
+      busRouteCounts.set(k, (busRouteCounts.get(k) || 0) + 1);
+    }
+  }
+
+  const refKey = normalizeText(referenceName);
+  const options: NearestBusStopOption[] = [];
+
+  for (const stop of dataset.stops) {
+    if (typeof stop.lat !== "number" || typeof stop.lng !== "number") continue;
+    if (normalizeText(stop.name) === refKey) continue;
+    const busCount = busRouteCounts.get(normalizeText(stop.name)) ?? 0;
+    if (busCount === 0) continue;
+
+    const straightM = haversineKm(refLat, refLng, stop.lat, stop.lng) * 1000;
+    const streetM = Math.max(50, Math.round((straightM * 1.22) / 10) * 10);
+    const roundedM =
+      streetM >= 1000
+        ? Math.round(streetM / 50) * 50
+        : Math.round(streetM / 10) * 10;
+    const walkMinutes = Math.max(1, Math.round(roundedM / 80));
+    const distanceLabel =
+      roundedM >= 1000
+        ? `~${(roundedM / 1000).toFixed(1)} km`
+        : `~${roundedM} m`;
+
+    options.push({
+      stop,
+      busCount,
+      distanceMeters: roundedM,
+      distanceLabel,
+      walkMinutes,
+    });
+  }
+
+  options.sort((a, b) => a.distanceMeters - b.distanceMeters);
+  if (options.length === 0) return null;
+
+  return {
+    referenceName,
+    referenceBn,
+    isLandmark,
+    nearest: options.slice(0, limit),
+  };
+}
+
+// =========================================================================
 // Official Operational Kolkata Metro Interchanges & Multi-Line Routing
 // =========================================================================
 

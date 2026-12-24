@@ -9,7 +9,10 @@ import {
   TrainFront,
   X,
 } from "lucide-react";
-import { searchUnifiedStops } from "@/lib/unifiedData";
+import {
+  findNearestBusStopsForQuery,
+  searchUnifiedStops,
+} from "@/lib/unifiedData";
 import { useUnifiedDataset } from "@/lib/clientHooks";
 import { KolkataMap } from "@/components/KolkataMap";
 import type { UnifiedRoute, UnifiedStop } from "@/types/dataset";
@@ -49,6 +52,11 @@ export function StopsDirectoryClient() {
     if (!dataset) return [];
     return searchUnifiedStops(dataset, query, 2500);
   }, [dataset, query]);
+
+  const nearestFallback = useMemo(() => {
+    if (!dataset || !query.trim() || stops.length > 0) return null;
+    return findNearestBusStopsForQuery(dataset, query.trim(), 3);
+  }, [dataset, query, stops.length]);
 
   // Pre-index stop -> unique routes passing through it (deduped by route code + op for clean chips)
   const routesByStop = useMemo(() => {
@@ -176,6 +184,42 @@ export function StopsDirectoryClient() {
         </div>
       ) : (
         <>
+          {stops.length === 0 && nearestFallback && (
+            <div className="rounded-2xl border border-amber-300 bg-amber-50/75 p-5 shadow-xs">
+              <p className="text-sm font-extrabold text-zinc-900">
+                No direct bus stop at {nearestFallback.referenceName}. Closest
+                stops with bus routes:
+              </p>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                {nearestFallback.nearest.map((opt, idx) => (
+                  <button
+                    key={opt.stop.name}
+                    type="button"
+                    onClick={() => setActiveStop(opt.stop)}
+                    className="flex flex-col items-start rounded-xl border border-amber-200 bg-white p-3 text-left transition hover:border-zinc-900"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      {idx === 0 && (
+                        <span className="rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-white">
+                          Closest
+                        </span>
+                      )}
+                      <span className="font-mono text-xs font-extrabold text-amber-800">
+                        {opt.distanceLabel} (~{opt.walkMinutes} min walk)
+                      </span>
+                    </div>
+                    <span className="mt-1 text-sm font-extrabold text-zinc-900">
+                      {opt.stop.name}
+                    </span>
+                    <span className="mt-1 text-[11px] font-semibold text-zinc-600">
+                      See {opt.busCount} buses →
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             {visible.map((stop) => {
               const servingRoutes = routesByStop.get(stop.name.toLowerCase()) ?? [];
